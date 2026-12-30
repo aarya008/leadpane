@@ -13,6 +13,7 @@ use crossterm::event::{DisableBracketedPaste, DisableFocusChange, DisableMouseCa
 use crossterm::execute;
 use crossterm::terminal::SetTitle;
 use std::io::{Write, stdout};
+use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -106,9 +107,16 @@ fn run(store: Arc<Mutex<Store>>, start: Option<String>) -> std::io::Result<()> {
     });
     let s = store.clone();
     std::thread::spawn(move || {
+        let config = s.lock().unwrap().root.parent().map(Path::to_path_buf).unwrap_or_default();
+        // Asked again only until someone has signed in.
+        let mut out = true;
         loop {
             let live = live::read();
             s.lock().unwrap().set_live(live);
+            if out {
+                out = live::signed_out(&config);
+                s.lock().unwrap().set_signed_out(out);
+            }
             std::thread::sleep(Duration::from_millis(2500));
         }
     });

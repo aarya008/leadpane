@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1
+
+- The start screen says so if Claude Code is not signed in
+- The README lists the Claude plans and accounts that work
+
 ## 0.10.0
 
 First public release.

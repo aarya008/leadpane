@@ -17,7 +17,7 @@ GitHub runs the same two checks. The tests read made-up conversations in `tests/
 - Never commit a real conversation. History files can hold private paths, code and names.
 - After a change to `Cargo.lock`, run `python scripts/licenses.py`.
 
-To try the app without using your Claude plan, set `LEADPANE_CLAUDE` to a program of your own. Leadpane then runs that instead of `claude`.
+To try the app without using your Claude plan, set `LEADPANE_CLAUDE` to a program of your own. Leadpane then runs that instead of `claude`, also with the arguments `agents --json --all` and `auth status --json`.
 
 ## Making a release
 

@@ -159,6 +159,8 @@ pub struct Store {
     pub root: PathBuf,
     sessions: HashMap<String, Session>,
     live: Live,
+    /// Claude Code says that nobody is signed in.
+    pub signed_out: bool,
     pub ready: bool,
     /// Goes up whenever there is something new to draw.
     pub version: u64,
@@ -263,7 +265,7 @@ pub fn describe_step(s: &Step, active: bool) -> String {
 
 impl Store {
     pub fn new(root: PathBuf) -> Self {
-        Store { root, sessions: HashMap::new(), live: Ok(vec![]), ready: false, version: 0 }
+        Store { root, sessions: HashMap::new(), live: Ok(vec![]), signed_out: false, ready: false, version: 0 }
     }
 
     pub fn set_live(&mut self, live: Live) {
@@ -271,6 +273,11 @@ impl Store {
             self.live = live;
             self.version += 1;
         }
+    }
+
+    pub fn set_signed_out(&mut self, out: bool) {
+        self.version += u64::from(self.signed_out != out);
+        self.signed_out = out;
     }
 
     /// Marks a session as closed now, without waiting for the next report.

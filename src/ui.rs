@@ -665,9 +665,7 @@ fn logo() -> Vec<Line<'static>> {
 /// What a new user sees first.
 fn draw_home(f: &mut Frame, app: &App, area: Rect) {
     let key = |k: &'static str, what: &'static str| Line::from(vec![Span::styled(format!("{k:<9}"), BOLD), what.into()]);
-    // The keys matter more than the logo where there is no room for both.
-    let mut lines = if area.height >= 17 { logo() } else { vec![] };
-    lines.extend([
+    let mut lines = vec![
         Line::from(vec![Span::styled("Leadpane", BOLD), Span::styled(concat!("  ", env!("CARGO_PKG_VERSION")), DIM)]),
         Line::styled("Teams of Claude Code agents, side by side", DIM),
         Line::default(),
@@ -675,10 +673,24 @@ fn draw_home(f: &mut Frame, app: &App, area: Rect) {
         key("Alt+S", "Show your sessions"),
         key("Alt+H", "All keys"),
         key("Alt+Q", "Quit"),
-    ]);
-    if app.store.lock().unwrap().problem() == Some(LiveProblem::Missing) {
+    ];
+    let (missing, signed_out) = {
+        let s = app.store.lock().unwrap();
+        (s.problem() == Some(LiveProblem::Missing), s.signed_out)
+    };
+    if missing {
         lines.push(Line::default());
         lines.push(Line::styled("Claude Code was not found. Install it first.", Color::Yellow));
+    } else if signed_out {
+        lines.push(Line::default());
+        lines.push(Line::styled("Claude Code is not signed in.", Color::Yellow));
+        lines.push("Start a session to sign in, or type /login there.".into());
+        lines.push("You need a paid Claude plan or an API account.".into());
+    }
+    // The text matters more than the logo where there is no room for both.
+    let logo = logo();
+    if area.height as usize >= logo.len() + lines.len() + 2 {
+        lines.splice(0..0, logo);
     }
     let w = (lines.iter().map(Line::width).max().unwrap_or(0) as u16).min(area.width);
     let h = (lines.len() as u16).min(area.height);

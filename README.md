@@ -20,7 +20,9 @@ On Windows, download `leadpane.exe` from the [releases page](../../releases), op
 
 The program is not signed, so Windows may warn you the first time. To avoid that, build it yourself as shown below.
 
-You need Claude Code installed and signed in. The window opens empty. Press `Alt+N`, choose one of your projects or paste a folder, and prompt Claude as usual.
+You need Claude Code installed and signed in. [Claude Code works](https://code.claude.com/docs/en/setup) with a Pro, Max, Ultra, Team or Enterprise plan, with a Console account that pays for the API, or through a provider such as Amazon Bedrock. The free Claude plan does not include it. Leadpane needs no account of its own, and tells you on the start screen if Claude Code is not signed in.
+
+The window opens empty. Press `Alt+N`, choose one of your projects or paste a folder, and prompt Claude as usual.
 
 ```
 leadpane               Open the start screen
@@ -91,8 +93,8 @@ The terminal bell rings when a session needs you, and when one finishes while yo
 
 ## What it does with your data
 
-- It runs the Claude Code that you installed. It never sees your login.
-- It reads the history that Claude Code keeps in `.claude/projects` in your user folder, and runs `claude agents --json --all` every few seconds to learn which sessions are open. It writes no files and does not change your Claude Code settings.
+- It runs the Claude Code that you installed. Claude Code does the sign-in itself, and Leadpane never asks for your password or keys.
+- It reads the history that Claude Code keeps in `.claude/projects` in your user folder, and runs `claude agents --json --all` every few seconds to learn which sessions are open. When it starts, it runs `claude auth status --json` to learn whether you are signed in, and uses nothing else from the answer. It also checks whether your Claude settings name a gateway token, because Claude Code reports that as signed out. It writes no files and does not change your Claude Code settings.
 - It sends nothing over the internet itself.
 
 ## Limits

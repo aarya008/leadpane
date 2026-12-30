@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -47,9 +47,27 @@ pub fn find_claude() -> Option<PathBuf> {
 }
 
 pub fn read() -> Live {
+    parse(&ask(&["agents", "--json", "--all"])?).ok_or(LiveProblem::NoAnswer)
+}
+
+/// Whether Claude Code says that nobody is signed in. Reads only that from its answer, and an unclear answer counts as signed in.
+pub fn signed_out(config: &Path) -> bool {
+    // Claude Code does not count a gateway's token as a sign-in, though it works with one.
+    // shortcut: tokens in managed or project settings are not seen, look there too if someone gets a wrong notice.
+    const TOKEN: &str = "ANTHROPIC_AUTH_TOKEN";
+    let gateway = std::env::var_os(TOKEN).is_some() || std::fs::read_to_string(config.join("settings.json")).is_ok_and(|s| s.contains(TOKEN));
+    !gateway && ask(&["auth", "status", "--json"]).is_ok_and(|s| says_signed_out(&s))
+}
+
+fn says_signed_out(json: &str) -> bool {
+    serde_json::from_str::<Value>(json).is_ok_and(|v| v["loggedIn"] == false)
+}
+
+/// Runs Claude Code and returns what it prints.
+fn ask(args: &[&str]) -> Result<String, LiveProblem> {
     let bin = find_claude().ok_or(LiveProblem::Missing)?;
     let mut cmd = Command::new(bin);
-    cmd.args(["agents", "--json", "--all"])
+    cmd.args(args)
         .current_dir(home())
         .env_remove("CLAUDECODE")
         .stdin(Stdio::null())
@@ -75,7 +93,7 @@ pub fn read() -> Live {
         }
         std::thread::sleep(Duration::from_millis(20));
     }
-    parse(&reader.join().unwrap_or_default()).ok_or(LiveProblem::NoAnswer)
+    Ok(reader.join().unwrap_or_default())
 }
 
 pub fn parse(json: &str) -> Option<Vec<LiveSession>> {
@@ -96,4 +114,17 @@ pub fn parse(json: &str) -> Option<Vec<LiveSession>> {
             })
             .collect(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_clear_answer_means_signed_out() {
+        assert!(says_signed_out(r#"{"loggedIn": false, "authMethod": "none"}"#));
+        for s in [r#"{"loggedIn": true}"#, r#"{"loggedIn": null}"#, "{}", "[]", "", "error: unknown command 'auth'"] {
+            assert!(!says_signed_out(s), "{s}");
+        }
+    }
 }
