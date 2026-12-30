@@ -115,7 +115,7 @@ fn run(store: Arc<Mutex<Store>>, start: Option<String>) -> std::io::Result<()> {
     let mut app = App::new(store, tx.clone());
     if let Some(f) = start {
         let full = std::path::absolute(&f)?;
-        if let Err(e) = app.open(&full.display().to_string(), None) {
+        if let Err(e) = app.open(&full.display().to_string(), None, false) {
             eprintln!("{e}");
             std::process::exit(1);
         }

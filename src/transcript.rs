@@ -22,6 +22,16 @@ If you need a decision, an answer, missing information or an approval from the u
 End your turn with a message that starts with NEEDS USER, then your question and the choices you see. You will get the answer and can then go on. \
 When an agent hands back a message that starts with NEEDS USER, ask the user at once with the AskUserQuestion tool, and name the agent that asks. \
 Then pass the answer on word for word to the same agent with SendMessage so that it goes on with its work. Never answer in place of the user.";
+/// Added as well when the user switches team mode on. The same signs are left out.
+/// Claude Code holds agents back until the user asks for them, so softer words than these do nothing.
+pub const TEAM: &str = "TEAM MODE IS ON. The user switched it on, and with that asks you explicitly to use agents in this session. \
+This is the user request that the Agent tool waits for, so never wait for another one. \
+Decide first, before any other tool call: does the request have two or more parts, such as a server, a page, tests or a guide? \
+If it does, do not write the parts yourself. Fix what the parts must agree on, such as names and formats, \
+then start one agent for each part with the Agent tool, all in one message and in the background, five at most. \
+Give each a short name for its role, such as designer or tester, everything it needs to know, and files that no other agent changes. \
+Only a question or a change in one place is small enough to do yourself. \
+When the agents finish, check their work, bring it together and tell the user the result.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepState {
@@ -439,7 +449,7 @@ pub mod tests {
 
     #[test]
     fn the_rule_survives_the_command_line_of_windows() {
-        assert!(RULE.contains(NEEDS_USER) && !RULE.contains(['"', '%', '&', '|', '<', '>', '^', '!', '\n']));
+        assert!(RULE.contains(NEEDS_USER) && !format!("{RULE}{TEAM}").contains(['"', '%', '&', '|', '<', '>', '^', '!', '\n']));
     }
 
     #[test]

@@ -47,7 +47,7 @@ pub enum Row {
 
 pub enum Dialog {
     /// `pick` counts within the folders that match the input.
-    New { input: String, pick: Option<usize>, folders: Vec<String>, error: String },
+    New { input: String, pick: Option<usize>, folders: Vec<String>, error: String, team: bool },
     /// Effort and model for one agent, as places in `CHOICES`. None is something not listed there.
     Tune { to: PaneKey, name: String, was: [Option<usize>; 2], pick: [Option<usize>; 2], row: usize },
     Close { session: String },
@@ -509,11 +509,11 @@ impl App {
         self.focus = Focus::Pane(PaneKey { session: id, agent: MAIN.into() });
     }
 
-    pub fn open(&mut self, folder: &str, resume: Option<&str>) -> Result<(), String> {
+    pub fn open(&mut self, folder: &str, resume: Option<&str>, team: bool) -> Result<(), String> {
         if !Path::new(folder).is_dir() {
             return Err(format!("There is no folder at {folder}"));
         }
-        let t = Term::claude(folder, resume, self.tx.clone())?;
+        let t = Term::claude(folder, resume, team, self.tx.clone())?;
         self.terms.retain(|x| x.session != t.session);
         self.sel = Sel::Session(t.session.clone());
         self.focus = Focus::Pane(PaneKey { session: t.session.clone(), agent: MAIN.into() });
@@ -531,7 +531,8 @@ impl App {
             return self.say("This session is open in its own terminal. Type to it there, or close it there first.");
         }
         let (folder, id) = (s.folder.clone(), s.id.clone());
-        if let Err(e) = self.open(&folder, Some(&id)) {
+        let team = self.term(&id).is_some_and(|t| t.team);
+        if let Err(e) = self.open(&folder, Some(&id), team) {
             self.say(e);
         }
     }
@@ -633,7 +634,7 @@ impl App {
         if folders.is_empty() {
             folders.extend(std::env::current_dir().map(|p| p.display().to_string()));
         }
-        self.dialog = Some(Dialog::New { input: String::new(), pick: None, folders, error: String::new() });
+        self.dialog = Some(Dialog::New { input: String::new(), pick: None, folders, error: String::new(), team: false });
     }
 
     /// Shows another session that runs here, or the start screen.
@@ -792,10 +793,10 @@ impl App {
                         return;
                     }
                     if k.code == KeyCode::Enter {
-                        let (folder, id) = (t.folder.clone(), t.session.clone());
+                        let (folder, id, team) = (t.folder.clone(), t.session.clone(), t.team);
                         // A session that never got a prompt has nothing to continue.
                         let used = self.session(&id).is_some_and(|s| s.last > 0);
-                        if let Err(e) = self.open(&folder, used.then_some(id.as_str())) {
+                        if let Err(e) = self.open(&folder, used.then_some(id.as_str()), team) {
                             self.say(e);
                         }
                         return;
@@ -872,7 +873,7 @@ impl App {
                 }
                 self.dialog = Some(Dialog::Tune { to, name, was, pick, row });
             }
-            Dialog::New { mut input, mut pick, folders, mut error } => {
+            Dialog::New { mut input, mut pick, folders, mut error, mut team } => {
                 match k.code {
                     KeyCode::Esc => return,
                     KeyCode::Enter => {
@@ -881,7 +882,7 @@ impl App {
                             Some(i) => found[i].clone(),
                             None => input.trim().to_string(),
                         };
-                        match self.open(&chosen, None) {
+                        match self.open(&chosen, None, team) {
                             Ok(()) => return,
                             Err(e) => error = e,
                         }
@@ -897,6 +898,7 @@ impl App {
                             (Some(i), _) => Some((i + n - 1) % n),
                         };
                     }
+                    KeyCode::Tab => team = !team,
                     KeyCode::Backspace => {
                         input.pop();
                         pick = None;
@@ -913,7 +915,7 @@ impl App {
                     }
                     _ => {}
                 }
-                self.dialog = Some(Dialog::New { input, pick, folders, error });
+                self.dialog = Some(Dialog::New { input, pick, folders, error, team });
             }
         }
     }
@@ -1106,6 +1108,15 @@ mod tests {
         assert_eq!(chosen("sho", None, &matching("sho", folders)), Some(0));
         assert_eq!(chosen("zzz", None, &matching("zzz", folders)), None);
         assert_eq!(chosen(&shop, None, &matching(&shop, folders)), None);
+        // Team mode costs more, so it is off until the user asks for it.
+        let team = |app: &App| matches!(app.dialog, Some(Dialog::New { team: true, .. }));
+        assert!(!team(&app));
+        app.input(vec![key(KeyCode::Tab, KeyModifiers::NONE)]);
+        assert!(team(&app));
+        app.input(vec![key(KeyCode::Char('s'), KeyModifiers::NONE)]);
+        assert!(team(&app));
+        app.input(vec![key(KeyCode::Tab, KeyModifiers::NONE)]);
+        assert!(!team(&app));
         std::fs::remove_dir_all(d).unwrap();
     }
 

@@ -38,6 +38,7 @@ leadpane list          Print open sessions and their agents
 | Alt+Z | Make one pane fill the screen, and back |
 | Alt+M on an agent | Change its effort or model |
 | Alt+N | Start Claude in a project |
+| Tab after Alt+N | Switch team mode on or off |
 | Alt+W | Close a session opened here |
 | Alt+A | Show everything that is open, in all projects |
 | Alt+E | Show or hide agents from before your last prompt |
@@ -48,6 +49,12 @@ leadpane list          Print open sessions and their agents
 
 All other keys go to Claude when its pane is selected. In an agent's pane, type in the box at the bottom and press Enter to send that agent a message. The mouse works too. Hold Shift while you drag to select text to copy.
 
+## Team mode
+
+Claude decides by itself when to start an agent, and often does the whole job alone. You can always ask for a team in your prompt. To make it the rule for a session, press `Tab` in the window that `Alt+N` opens. Claude is then told to split every larger job between up to five agents, and to do small ones itself. The pane shows `Team mode` at the bottom.
+
+It is off unless you switch it on, because every agent uses more of your Claude plan. It cannot be switched in a session that is running. If you quit Leadpane and continue the conversation later, team mode is off there.
+
 ## When an agent needs you
 
 Agents cannot ask you anything themselves. When one needs a decision, missing information or your approval, it stops and hands its question to the main agent. The main agent asks you in the main pane, the bell rings, and the agent that asked gets a yellow box. Answer in the main pane. The main agent passes your answer to the same agent, which goes on with its work.
@@ -56,7 +63,7 @@ Requests for permission work the same way. When an agent finishes, it reports to
 
 Each agent has its own colour behind its name. It is chosen at random, and never yellow, green or red, which always mean a state.
 
-To make this work, Leadpane starts Claude with a short extra instruction (`RULE` in `src/transcript.rs`).
+To make this work, Leadpane starts Claude with a short extra instruction (`RULE` in `src/transcript.rs`). Team mode adds a second one (`TEAM`).
 
 ## Effort, model and Claude's other commands
 

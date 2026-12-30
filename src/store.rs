@@ -212,6 +212,15 @@ pub fn projects(root: &Path) -> Vec<String> {
     found.into_iter().map(|f| f.1).filter(|f| seen.insert(f.to_lowercase()) && Path::new(f).is_dir()).collect()
 }
 
+/// Several agents of the general kind would all have the same name, so their task tells them apart.
+fn title(name: &str, kind: &str, task: &str) -> String {
+    match (name, kind) {
+        ("", "" | "claude" | "general-purpose") if !task.is_empty() => task.into(),
+        ("", _) => role_name(kind),
+        _ => role_name(name),
+    }
+}
+
 pub fn role_name(raw: &str) -> String {
     let base = raw.rsplit(':').next().unwrap_or(raw);
     let words: Vec<String> = base
@@ -481,8 +490,8 @@ impl Store {
             .iter()
             .map(|(hid, h)| {
                 let t = &h.tail.data;
-                let name = role_name(if h.name.is_empty() { &h.kind } else { &h.name });
-                let task = if h.task.is_empty() { t.first_prompt.lines().next().unwrap_or_default().into() } else { h.task.clone() };
+                let task: String = if h.task.is_empty() { t.first_prompt.lines().next().unwrap_or_default().into() } else { h.task.clone() };
+                let name = title(&h.name, &h.kind, &task);
                 let since = live.map_or(0, |l| l.started);
                 let mut st = Self::helper_status(h, open, since);
                 // Your next prompt ends an old question, answered or not.
@@ -684,6 +693,10 @@ mod tests {
         assert_eq!(role_name("code-reviewer"), "Code reviewer");
         assert_eq!(role_name("plugin:qa_tester"), "QA tester");
         assert_eq!(role_name(""), "Agent");
+        assert_eq!(title("", "general-purpose", "Build front-end page"), "Build front-end page");
+        assert_eq!(title("", "general-purpose", ""), "General purpose");
+        assert_eq!(title("", "code-reviewer", "Check it"), "Code reviewer");
+        assert_eq!(title("tester", "general-purpose", "Check it"), "Tester");
         assert_eq!(short("D:\\a\\b\\src\\cart.js"), "src/cart.js");
         assert_eq!(short("npm test\nmore"), "npm test");
     }

@@ -357,6 +357,8 @@ fn draw_pane(f: &mut Frame, app: &mut App, k: &PaneKey, area: Rect, n: usize) {
     let number = if n < 9 && !app.zoom && app.panes.len() > 1 { format!(" {} ", n + 1) } else { String::new() };
     let used = 7 + number.width() + state.width();
     let name = fit(&clean(&name), (area.width as usize).saturating_sub(used));
+    let task = clean(&a.task);
+    let told = name == task;
     let mut title = vec![Span::styled(number, EDGE.add_modifier(if focused { Modifier::REVERSED } else { Modifier::DIM }))];
     match hue {
         // Half blocks give the pill its ends in every font.
@@ -369,6 +371,9 @@ fn draw_pane(f: &mut Frame, app: &mut App, k: &PaneKey, area: Rect, n: usize) {
         _ => Span::styled(state, color),
     };
     let mut foot = vec![];
+    if k.agent == MAIN && app.term(&k.session).is_some_and(|t| t.team) {
+        foot.push(Span::styled(" Team mode ", EDGE.bold()));
+    }
     if let Some(s) = app.session(&k.session).filter(|s| k.agent == MAIN && !s.branch.is_empty()) {
         foot.push(Span::styled(format!(" {} ", fit(&clean(&s.branch), 24)), EDGE.dim()));
     }
@@ -416,8 +421,8 @@ fn draw_pane(f: &mut Frame, app: &mut App, k: &PaneKey, area: Rect, n: usize) {
         }
     }
     let big = app.zoom;
-    if k.agent != MAIN && body.height > 3 {
-        f.render_widget(Line::styled(fit(&clean(&a.task), body.width as usize), DIM), Rect { height: 1, ..body });
+    if k.agent != MAIN && !told && body.height > 3 {
+        f.render_widget(Line::styled(fit(&task, body.width as usize), DIM), Rect { height: 1, ..body });
         body = Rect { y: body.y + 1, height: body.height - 1, ..body };
     }
     let events = app.store.lock().unwrap().events(&k.session, &k.agent, 1500);
@@ -559,6 +564,7 @@ fn draw_dialog(f: &mut Frame, d: &Dialog, area: Rect) {
                 ("Alt+Z", "Make one pane fill the screen, and back"),
                 ("Alt+M on an agent", "Change its effort or model"),
                 ("Alt+N", "Start Claude in a project"),
+                ("Tab after Alt+N", "Switch team mode on or off"),
                 ("Alt+W", "Close a session opened here"),
                 ("Alt+A", "Show everything that is open"),
                 ("Alt+E", "Show or hide agents from before your last prompt"),
@@ -588,7 +594,7 @@ fn draw_dialog(f: &mut Frame, d: &Dialog, area: Rect) {
             title_text = clean(name);
             (&title_text, v)
         }
-        Dialog::New { input, pick, folders, error } => {
+        Dialog::New { input, pick, folders, error, team } => {
             let w = 66;
             let found = matching(input, folders);
             let at = chosen(input, *pick, &found);
@@ -616,7 +622,12 @@ fn draw_dialog(f: &mut Frame, d: &Dialog, area: Rect) {
             }
             v.extend(wrap(error, w).into_iter().map(|l| Line::styled(l, Color::LightRed)));
             v.push(Line::default());
-            v.push(hints(&[("Enter", "start"), ("Up, Down", "choose"), ("Esc", "back")], w).into());
+            let choice = |on: bool, text: &'static str| Span::styled(text, if on { Modifier::REVERSED.into() } else { DIM });
+            v.push(Line::from(vec![Span::styled(" Team mode  ", BOLD), choice(!team, " off "), choice(*team, " on ")]));
+            v.push(Line::styled(" On: Claude starts agents for larger jobs by itself.", DIM));
+            v.push(Line::styled(" This uses more of your Claude plan.", DIM));
+            v.push(Line::default());
+            v.push(hints(&[("Enter", "start"), ("Up, Down", "choose"), ("Tab", "team mode"), ("Esc", "back")], w).into());
             ("New session: choose a project", v)
         }
     };

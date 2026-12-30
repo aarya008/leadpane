@@ -2,7 +2,7 @@
 
 use crate::live::find_claude;
 use crate::Msg;
-use crate::transcript::RULE;
+use crate::transcript::{RULE, TEAM};
 use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
 use std::io::{Read, Write};
 use std::num::NonZeroU16;
@@ -39,6 +39,8 @@ pub struct Term {
     pub closed: bool,
     /// The user typed something in Claude's prompt and has not sent it.
     pub unsent: bool,
+    /// Claude was told to split larger tasks between agents by itself.
+    pub team: bool,
     pub parser: Arc<Mutex<Parser>>,
     writer: Arc<Mutex<Box<dyn Write + Send>>>,
     master: Box<dyn MasterPty + Send>,
@@ -54,7 +56,7 @@ fn cells(n: u16) -> NonZeroU16 {
 
 impl Term {
     /// Starts Claude Code in a folder, or continues one of its conversations.
-    pub fn claude(folder: &str, resume: Option<&str>, tx: Sender<Msg>) -> Result<Term, String> {
+    pub fn claude(folder: &str, resume: Option<&str>, team: bool, tx: Sender<Msg>) -> Result<Term, String> {
         let bin = find_claude().ok_or("Claude Code was not found. Install it, then try again.")?;
         let session = resume.map(String::from).unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         let mut cmd = if bin.extension().is_some_and(|e| e.eq_ignore_ascii_case("cmd")) {
@@ -66,9 +68,12 @@ impl Term {
         } else {
             CommandBuilder::new(&bin)
         };
+        let rules = if team { format!("{RULE} {TEAM}") } else { RULE.into() };
         // Choosing the id ourselves ties this pane to its history file for certain.
-        cmd.args([if resume.is_some() { "--resume" } else { "--session-id" }, session.as_str(), "--append-system-prompt", RULE]);
-        Self::start(cmd, folder, session, tx)
+        cmd.args([if resume.is_some() { "--resume" } else { "--session-id" }, session.as_str(), "--append-system-prompt", &rules]);
+        let mut t = Self::start(cmd, folder, session, tx)?;
+        t.team = team;
+        Ok(t)
     }
 
     pub fn start(mut cmd: CommandBuilder, folder: &str, session: String, tx: Sender<Msg>) -> Result<Term, String> {
@@ -107,7 +112,7 @@ impl Term {
                 }
             }
         });
-        Ok(Term { session, folder: folder.into(), pid: child.process_id(), closed: false, unsent: false, parser, writer, master: pair.master, child, size: START })
+        Ok(Term { session, folder: folder.into(), pid: child.process_id(), closed: false, unsent: false, team: false, parser, writer, master: pair.master, child, size: START })
     }
 
     pub fn send(&self, bytes: &[u8]) {
