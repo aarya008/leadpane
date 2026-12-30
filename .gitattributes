@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.res binary
+Cargo.lock linguist-generated
+THIRD-PARTY-LICENSES.txt linguist-generated
