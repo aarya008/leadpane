@@ -4,25 +4,60 @@
 
 Run and watch teams of Claude Code agents in one terminal window. Claude runs in a pane on the left, and every agent it starts opens its own small pane beside it: its task, what it is doing now, the commands it ran, the files it changed and its answer.
 
-One small program, no installer.
+One small program for Windows.
 
 ![The main agent on the left asks which colour the Pay button should have. The designer, who wants to know, has a yellow box. Five other agents go on working.](docs/screenshot.png)
 
 *A scripted demo.*
 
+## Install it
+
+Choose one. They all give you the same program.
+
+| Way | You need | To update |
+|---|---|---|
+| [1. One line in PowerShell](#1-one-line-in-powershell) | Nothing else | Run the line again |
+| [2. Download the program](#2-download-the-program) | Nothing else | Download it again |
+| [3. Let Cargo build it](#3-let-cargo-build-it) | Rust | Run the command again |
+| [4. Clone the repository](#4-clone-the-repository) | Git and Rust | `git pull`, then install again |
+
+### 1. One line in PowerShell
+
+```powershell
+irm https://raw.githubusercontent.com/aarya008/leadpane/main/install.ps1 | iex
+```
+
+This runs [install.ps1](install.ps1), which you can read first. It downloads the newest release, checks it against its checksum, puts it in `%LOCALAPPDATA%\Programs\Leadpane` and adds that folder to your path. It needs no admin rights. To remove Leadpane, delete that folder and take it out of your path.
+
+### 2. Download the program
+
+Download `leadpane.exe` from the [releases page](../../releases/latest) and put it in any folder. Open Windows Terminal in that folder and run `.\leadpane.exe`. The program is not signed, so Windows may warn you the first time.
+
+### 3. Let Cargo build it
+
+```powershell
+cargo install --locked --git https://github.com/aarya008/leadpane
+```
+
+You need [Rust](https://rustup.rs) 1.88 or newer. On Windows, its installer also offers the C++ build tools from Microsoft, which are a large download. `cargo uninstall leadpane` removes Leadpane.
+
+### 4. Clone the repository
+
+```powershell
+git clone https://github.com/aarya008/leadpane
+cd leadpane
+cargo install --locked --path .
+```
+
+This needs the same as way 3. Choose it if you want to read or change the code.
+
 ## Start it
-
-On Windows, download `leadpane.exe` from the [releases page](../../releases), open Windows Terminal in the folder that holds it and run:
-
-```
-.\leadpane.exe
-```
-
-The program is not signed, so Windows may warn you the first time. To avoid that, build it yourself as shown below.
 
 You need Claude Code installed and signed in. [Claude Code works](https://code.claude.com/docs/en/setup) with a Pro, Max, Ultra, Team or Enterprise plan, with a Console account that pays for the API, or through a provider such as Amazon Bedrock. The free Claude plan does not include it. Leadpane needs no account of its own, and tells you on the start screen if Claude Code is not signed in.
 
 The window opens empty. Press `Alt+N`, choose one of your projects or paste a folder, and prompt Claude as usual.
+
+With ways 1, 3 and 4 you can type `leadpane` in any folder:
 
 ```
 leadpane               Open the start screen
@@ -105,9 +140,7 @@ The terminal bell rings when a session needs you, and when one finishes while yo
 - Quitting closes the Claude sessions that were opened here. Their conversations are kept.
 - Claude Code's history format can change between versions. If agents stop showing up after an update, that is the first place to look.
 
-## Build it yourself
-
-Install [Rust](https://rustup.rs) 1.88 or newer, then:
+## Work on the code
 
 ```
 cargo test
